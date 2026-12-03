@@ -1,0 +1,16 @@
+[versions]
+agp = "9.1.0"
+android-api-signature = "8.0.0_r2"
+animalsniffer = "2.0.1"
+guava = "33.6.0-jre"
+morphe-patches-library = "2.3.0"
+
+[libraries]
+android-api-signature = { module = "net.sf.androidscents.signature:android-api-level-26", version.ref = "android-api-signature" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+morphe-patches-library = { module = "app.morphe:morphe-patches-library", version.ref = "morphe-patches-library" }
+morphe-extensions-library = { module = "app.morphe:morphe-extensions-library", version.ref = "morphe-patches-library" }
+
+[plugins]
+android-library = { id = "com.android.library" }
+animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }
