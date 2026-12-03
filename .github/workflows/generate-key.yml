@@ -1,0 +1,63 @@
+name: Generate signing key
+
+# One-time setup. Creates the release signing key, stores the private half as the
+# MORPHE_SIGNING_KEY repo secret directly from CI (nobody ever sees it), and commits
+# the public half as morphe-signing.pub.
+#
+# Needs a repo secret named SECRETS_PAT: a fine-grained personal access token limited to
+# this repo with "Secrets: Read and write" permission. Delete the token afterwards.
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Replace an existing key (users must re-confirm the new key in Morphe Manager)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse to replace an existing key
+        if: ${{ !inputs.force }}
+        run: |
+          if [ -f morphe-signing.pub ]; then
+            echo "morphe-signing.pub already exists. Re-run with force enabled to replace it."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate key pair
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./gradlew generateSigningKey --no-daemon || ./gradlew :patches:generateSigningKey --no-daemon
+          test -s morphe-signing.pub
+          test -s morphe-signing.key
+
+      - name: Store private key as repo secret
+        env:
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}
+        run: gh secret set MORPHE_SIGNING_KEY --repo "$GITHUB_REPOSITORY" < morphe-signing.key
+
+      - name: Commit public key
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add morphe-signing.pub
+          git commit -m "chore: Add release signing public key [skip ci]"
+          git push origin HEAD:main

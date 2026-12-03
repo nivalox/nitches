@@ -30,15 +30,23 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew :patches:buildAndroid --no-daemon
+          # When set, the build also writes a signature (.mpp.asc) next to the bundle.
+          MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            ./gradlew :patches:buildAndroid -Pversion="${GITHUB_REF_NAME#v}" --no-daemon
+          else
+            ./gradlew :patches:buildAndroid --no-daemon
+          fi
+          ls -la patches/build/libs
 
       - uses: actions/upload-artifact@v4
         with:
           name: nitches-patches
-          path: patches/build/libs/*.mpp
+          path: patches/build/libs/*.mpp*
 
       # Morphe Manager reads patches-bundle.json from the repo to find the latest .mpp,
-      # so a release must also refresh that file.
+      # its signature and the public key, so a release must also refresh that file.
       - name: Release and update patches-bundle.json
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -46,13 +54,19 @@ jobs:
         run: |
           MPP=$(ls patches/build/libs/*.mpp | grep -v -E 'sources|javadoc' | head -n1)
           NAME=$(basename "$MPP")
+          SIG="$MPP.asc"
+          if [ ! -s morphe-signing.pub ]; then echo "morphe-signing.pub missing, run the Generate signing key workflow first"; exit 1; fi
+          if [ ! -s "$SIG" ]; then echo "No $NAME.asc produced, the build did not sign the bundle"; exit 1; fi
           VERSION="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "$MPP" --generate-notes
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" "$MPP" "$SIG" --generate-notes
           jq -n \
             --arg created "$(date -u +%Y-%m-%dT%H:%M:%S)" \
             --arg v "$VERSION" \
-            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$NAME" \
-            '{created_at:$created, description:("Nitches " + $v), download_url:$url, signature_download_url:"", version:$v, public_key:""}' \
+            --arg url "$BASE/$NAME" \
+            --arg sig "$BASE/$NAME.asc" \
+            --arg key "$(tr -d '\n' < morphe-signing.pub)" \
+            '{created_at:$created, description:("Nitches " + $v), download_url:$url, signature_download_url:$sig, version:$v, public_key:$key}' \
             > patches-bundle.json
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
