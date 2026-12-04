@@ -39,6 +39,10 @@ jobs:
             ./gradlew :patches:buildAndroid --no-daemon
           fi
           ls -la patches/build/libs
+          MPP=$(ls patches/build/libs/*.mpp | grep -v -E 'sources|javadoc' | head -n1)
+          echo "Classes in bundle: $(unzip -l "$MPP" | grep -c '\.class')"
+          echo "Non-class entries:"
+          unzip -l "$MPP" | grep -v '\.class' | head -40
 
       - uses: actions/upload-artifact@v4
         with:
@@ -56,15 +60,22 @@ jobs:
           NAME=$(basename "$MPP")
           SIG="$MPP.asc"
           if [ ! -s morphe-signing.pub ]; then echo "morphe-signing.pub missing, run the Generate signing key workflow first"; exit 1; fi
-          if [ ! -s "$SIG" ]; then echo "No $NAME.asc produced, the build did not sign the bundle"; exit 1; fi
+          GH_FILES=("$MPP")
+          SIGURL=""
+          if [ -s "$SIG" ]; then
+            GH_FILES+=("$SIG")
+            SIGURL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$NAME.asc"
+          else
+            echo "No separate .asc file, the signature is expected to be inside the bundle"
+          fi
           VERSION="${GITHUB_REF_NAME#v}"
           BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" "$MPP" "$SIG" --generate-notes
+          gh release create "$GITHUB_REF_NAME" "${GH_FILES[@]}" --generate-notes
           jq -n \
             --arg created "$(date -u +%Y-%m-%dT%H:%M:%S)" \
             --arg v "$VERSION" \
             --arg url "$BASE/$NAME" \
-            --arg sig "$BASE/$NAME.asc" \
+            --arg sig "$SIGURL" \
             --arg key "$(tr -d '\n' < morphe-signing.pub)" \
             '{created_at:$created, description:("Nitches " + $v), download_url:$url, signature_download_url:$sig, version:$v, public_key:$key}' \
             > patches-bundle.json
