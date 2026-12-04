@@ -61,8 +61,33 @@ Gradle needs read access to GitHub Packages. Either put in `~/.gradle/gradle.pro
 `gpr.user=<github user>` and `gpr.key=<PAT with read:packages>`, or export GITHUB_ACTOR and
 GITHUB_TOKEN. The CI workflow already passes the built-in token.
 
+## Patches so far (all universal, none enabled by default)
+Ported from Morphe (package renamed to app.nitches):
+- Change installer source, Spoof signature (both wrap patches from morphe-patches-library)
+- Override certificate pinning, Clone app (default suffix .nitches), Disable Play Store updates
+  (uses extension module extensions/all/change-version-code, class in app.nitches.extension)
+
+New, manifest or resource level only:
+- Permissions (one patch each): overlay, internet, storage, all files access, notifications,
+  vibrate, camera, microphone, wake lock, install packages
+- App flags: Set app backup, Set cleartext traffic, Request large heap, Set RTL support,
+  Request legacy storage, Enable debugging
+- Activities and features: Unlock orientation, Enable multi-window, Declare picture-in-picture
+  support, Make hardware features optional
+- App info: Custom app name, Change version info
+
+Skipped on purpose:
+- Tools that are not patches: APK analyzer, certificate inspector, checksum, re-signer, rebuilder,
+  backup, history, diff, validators, resource cleanup.
+- Need user supplied files or per-app knowledge: custom icon, splash, font, colors, image and sound
+  replacer, string and locale editors, dark/light mode forcing.
+- Permission cleaner and exported components editor: need to remove manifest elements or know
+  component names. Revisit once we know the element removal API.
+- SDK metadata editor: the SDK values may not live in the manifest after decoding.
+- Package renamer: already covered by Clone app with a custom package name.
+
 ## Status
-- Only patch so far: "Nitches marker" (universal, adds a manifest meta-data tag).
-- Untested: skeleton was assembled offline, so the first real build may need small fixes.
+- Untested: everything was written offline and never compiled. Expect small API fixes
+  (for example the appendChild on manifest.root, and the library patch import paths).
 - Provided zip seems partial (no `app.morphe.util` or `all/misc/extension` sources), so rely on
   the library for those rather than copying the original patches wholesale.
