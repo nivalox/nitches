@@ -56,6 +56,13 @@ val myPatch = patch(name = "...", description = "...", default = true) {
   (copy `extensions/reddit` from the Morphe repo as the model), and use sharedExtensionPatch
   with that app's activity/application onCreate hooks.
 
+## Release files
+- `patches-bundle.json`: tells Morphe Manager the version, download URL and public key. Written by CI on a tag.
+- `patches-list.json`: patch names, descriptions and options. Built by `.github/scripts/generate_patches_list.py`
+  (it reads the Kotlin sources, so keep patch definitions in the simple `patch(name = ..., description = ...)` shape).
+  Morphe commits this file next to the bundle json, so we do too.
+- `morphe-signing.pub` goes into `public_key` in the bundle json. Never leave it empty.
+
 ## Credentials
 Gradle needs read access to GitHub Packages. Either put in `~/.gradle/gradle.properties`:
 `gpr.user=<github user>` and `gpr.key=<PAT with read:packages>`, or export GITHUB_ACTOR and
